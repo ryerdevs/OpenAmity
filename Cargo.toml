@@ -1,0 +1,65 @@
+[package]
+name = "openamity"
+version = "0.1.0"
+edition = "2021"
+description = "Plataforma de comunicación P2P pura estilo Discord con privacidad extrema."
+
+[dependencies]
+# GUI (Web/Desktop nativo)
+dioxus = { version = "*", features = ["desktop"] }
+
+# Red y Sincronización
+iroh = "*"
+iroh-docs = "*"
+iroh-blobs = "*"
+
+# Audio
+cpal = "*"
+opus = "*"
+sonora = "*" 
+rubato = "*"
+
+# Almacenamiento local
+redb = "*"
+
+# Criptografía y Seguridad
+chacha20poly1305 = "*" 
+argon2 = "*" 
+ed25519-dalek = { version = "*", features = ["rand_core"] }
+zeroize = { version = "*", features = ["derive"] }
+bip39 = "*"
+rand = "*"
+
+# Multimedia (Thumbnails)
+image = "*"
+
+# Sistema
+tray-icon = "0.14"
+
+# Logs
+tracing = "0.1"
+env_logger = "0.11"
+
+# i18n
+fluent = "0.16"
+intl-memoizer = "0.5"
+
+# Asynchronous and networking utilities
+tokio = { version = "1", features = ["full"] }
+anyhow = "1.0"
+futures = "0.3"
+serde = { version = "1.0", features = ["derive"] }
+
+
+# --- MEJORAS DE DESARROLLO (DEVELOPER EXPERIENCE) ---
+# Compilar las dependencias con optimización máxima incluso en modo Debug.
+# Esto hace que la UI de Dioxus vuele (sea muy rápida) durante el desarrollo,
+# sin sacrificar la velocidad de compilación de nuestro propio código.
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.dev]
+# Quitar información de depuración masiva hace que el Linker termine casi instantáneo
+debug = 0
+# Formato optimizado para incremental en Windows
+split-debuginfo = "unpacked"
