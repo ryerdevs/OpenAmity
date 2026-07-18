@@ -9,9 +9,10 @@ description = "Plataforma de comunicación P2P pura estilo Discord con privacida
 dioxus = { version = "*", features = ["desktop"] }
 
 # Red y Sincronización
-iroh = "*"
-iroh-docs = "*"
-iroh-blobs = "*"
+iroh = "1.0"
+iroh-docs = "0.101"
+iroh-blobs = "0.103"
+iroh-gossip = "0.101"
 
 # Audio
 cpal = "*"

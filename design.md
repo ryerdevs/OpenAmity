@@ -348,26 +348,57 @@ App
 
 ### 7.1 Currently built
 
-`NetworkManager::new` (`network/mod.rs:31`):
-- Builds an `iroh::Endpoint` with `presets::N0` (n0 discovery + relay).
-- Spawns a `Router` via `Router::builder(endpoint).spawn()` — note: **no protocol is
-  accepted yet**. The `iroh_docs::ALPN` is referenced in a TODO but not wired.
-- Uses a placeholder `AuthorId` of all zeros.
+`NetworkManager::new` (`network/mod.rs:62-66`) takes `(ui_tx, ui_rx, storage_path: Option<PathBuf>)`
+and:
+- Builds an `iroh::Endpoint` via `Endpoint::builder(presets::N0).bind().await?` (n0 discovery +
+  relay). Endpoint state is per-process (NodeId rotates per launch — D9 design choice; threat
+  model doesn't require stable NodeId).
+- Builds `iroh_blobs::store::mem::MemStore::default()` (in-memory blob store — even in
+  persistent mode, content bytes are process-local; only replica entries persist).
+- Spawns `iroh_gossip::net::Gossip::builder().spawn(endpoint.clone())`.
+- Constructs `iroh_docs::protocol::Docs` via `Docs::memory()` for tests or
+  `Docs::persistent(dir)` for prod (where `dir = "iroh_data"`); calls
+  `.spawn(endpoint, blobs, gossip).await?` to wire the sync engine.
+- Spawns `Router::builder(endpoint)` with `.accept(BLOBS_ALPN, ...).accept(GOSSIP_ALPN, gossip)
+  .accept(DOCS_ALPN, docs.clone()).spawn()` — iroh-docs canonical wire pattern from
+  `iroh-docs-0.101.0/examples/setup.rs`.
+- Resolves `docs.author_default().await?` — created on first start (hex-encoded in
+  `iroh_data/default-author` for persistent mode), reloaded on restart.
 
-`NetworkManager::run` (`network/mod.rs:56`) is a `tokio::select!` loop that only handles
-`ui_rx.recv()`. It dispatches `CreateChannel` / `JoinChannel` / `SendMessage` to TODO stubs.
-`spawn_doc_listener` (`network/mod.rs:103`) spawns a task with an empty body.
+`NetworkManager::run` (`network/mod.rs:108`) is a `tokio::select!` loop that only handles
+`ui_rx.recv()`. `handle_ui_message` (`network/mod.rs:117`) implements:
+- `CreateChannel`: `docs.create()` → `doc.share(ShareMode::Write, ...)` → emit `ChannelCreated`
+  with parseable ticket_str; `doc.subscribe().await?` + `doc.start_sync(vec![]).await?`
+  (bootstraps the live actor so `InsertLocal` events fire on local writes); spawn listener
+  task consuming the subscribe stream.
+- `JoinChannel`: `DocTicket::from_str` → `docs.import(ticket)` → `doc.subscribe()` +
+  `start_sync(vec![])` for parity with CreateChannel; emit `ChannelJoined`.
+- `SendMessage`: `doc.set_bytes(author_id, key, value)` where `key = "msg:{ts_ns:020}"` and
+  `value = content.into_bytes()` (envelope simplified from D5 — author info is fetched from
+  `entry.author()` on the receive side, no in-envelope encoding needed for MVP).
+
+`spawn_doc_listener` (`network/mod.rs:175-206`) consumes the `impl Stream<Item=Result<LiveEvent>>`
+that `subscribe()` returned; on `InsertLocal`/`InsertRemote` events it calls
+`decode_entry(blobs, entry, channel_id)` which fetches the value bytes via
+`blobs.blobs().get_bytes(hash).await?`, derives the author string from `entry.author().to_string()`,
+and emits `MessageReceived { channel_id, author, content }` to `ui_tx`. Missing blobs and
+non-UTF-8 gracefully return `None` (silent skip — MVP limitation, see Debt #17 for the
+encryption-at-rest gap that compounds the data-loss risk on device theft).
 
 ### 7.2 Target model
 
 - A channel == an `iroh-docs` document (namespace). Joining a channel == importing a
   `DocTicket`. Each document is append-only; entries are key=value where key encodes a
-  monotonic sequence and value is a signed message envelope.
+  monotonic sequence and value is the message content bytes (MVP). Phase 3 will wrap the
+  value in a signed envelope using `identity::DeviceKey` (Ed25519) — see `design.md` §4
+  Threat model "Application-layer E2EE is the design intent but is not yet implemented".
 - Moderation is **application-layer, best-effort**. Anyone can `set_bytes` on a document
   (CRDT semantics). The local client filters entries whose author is banned on that server
   or lacks the role for the channel. Filtered entries are deleted locally ("best effort") —
   they may already have been replicated to other honest clients, which will also filter.
-- `iroh-blobs` is reserved for file/media transfer (avatars, attachments). Declared, unused.
+- `iroh-blobs` is reserved for file/media transfer (avatars, attachments). Declared, unused
+  except as the in-memory backing store for `iroh-docs` entry values (per the canonical
+  wiring — Docs::spawn requires a blobs store).
 
 ### 7.3 What "no backend" means here
 
@@ -528,7 +559,7 @@ Each item: id • symptom • where • fix • owner-status. Ordered by functio
 | # | Symptom | Where | Fix | Status |
 |---|---|---|---|---|
 | 1 | `ui_rx` has no consumer; received messages drop | `main.rs:19`, `network/mod.rs:56` | drain via `use_coroutine` on UI thread, write to `Signal<Vec<Message>>` | **resolved 2026-07-17** (drained via `use_resource` in `app.rs` + `UI_BRIDGE` OnceLock singleton) |
-| 2 | NetworkManager in-memory only; state lost on restart | `network/mod.rs:42` | accept `iroh_docs::ALPN`, hold `Docs` handle, persistent iroh stores | open, Phase 1–2 |
+| 2 | NetworkManager in-memory only; state lost on restart | `network/mod.rs:62` | accept `iroh_docs::ALPN`, hold `Docs` handle, persistent iroh stores | **resolved 2026-07-17** (Docs::memory/persistent wired, ALPN accept for BLOBS/GOSSIP/DOCS, real `docs.create`/`import`/`set_bytes`/`subscribe`/`share`, `author_default`, `start_sync` bootstraps live actor + `InsertLocal` events; `iroh_data/` directory persists `docs.redb` + `default-author` across binary restart (binary launches verified SURFACE phase); 3 new async tests + 8/8 cargo test pass in 0.30s; Oracle APPROVED 12/12 checklist items PASS, 0 blocking findings; iroh-gossip direct dep `0.101` added, iroh family pins tightened `1.0`/`0.101`/`0.103` — partial close of Debt #14; main.rs threads `Some(PathBuf::from("iroh_data"))` to NetworkManager::new) |
 | 3 | `send_msg` only mutates local Signal; never reaches network | `ui/components/chat_area.rs` | clone `ui_tx` from context, fire `SendMessage{...}` | **resolved 2026-07-17** (`chat_area.rs::send_msg` fires `bridge.tx.try_send(SendMessage{...})` before local echo) |
 | 4 | Profile setup does not persist | `ui/screens/profile_setup.rs` | add `profiles` table, write on transition | **resolved 2026-07-17** (added `PROFILES_TABLE` + `Profile` struct with manual length-prefix binary ser/de + `save_profile`/`load_profile` XChaCha20-Poly1305 envelope in `storage/db.rs`; `SessionKey` Zeroize wrapper in `identity/keys.rs`; `STORAGE: OnceLock<Arc<Storage>>` + `SESSION_KEY: OnceLock<SessionKey>` in `app.rs` mirroring `UI_BRIDGE` precedent; onboarding populates OnceLocks after seed save; ProfileSetup writes profile before transitioning to MainApp; 3 unit tests pass; Oracle APPROVED) |
 | 5 | ServerRail + ChannelList hardcoded | `ui/components/server_rail.rs`, `channel_list.rs` | `servers` + `channels` redb tables, UI reads from Signal | open, Phase 2 |
@@ -542,6 +573,8 @@ Each item: id • symptom • where • fix • owner-status. Ordered by functio
 | 13 | 4× `unwrap()` call sites across the codebase | `main.rs:23`, `identity/keys.rs:19`, `ui/components/server_rail.rs:56`, `ui/components/modals.rs` | replace with `?`-friendly error return or graceful fallback | open |
 | 14 | `Cargo.toml` uses `version = "*"` for 13 deps | `Cargo.toml` | pin to concrete minors before adding new code that depends on them | open — see §2 hygiene rule |
 | 15 | No unlock screen on app restart | `main.rs`, `app.rs::App` | app always starts at `Onboarding` even when `encrypted_seed` exists; user must re-do onboarding to re-derive key. Add a PIN-unlock screen at startup: open `Storage::new`, prompt for PIN, `derive_encryption_key(pin)`, attempt `load_decrypted_seed` to validate, populate `SESSION_KEY` + `STORAGE`, transition to `MainApp` directly. Deferred from Debt #4 work (profile_setup persistence; the unlock flow is the natural sibling) | open, Phase 1–2 |
+| 16 | (not logged — Oracle review of Debt #2 GREEN confirmed `network/mod.rs` production code is ~200 non-blank LOC, under §5's ">250 pure LOC is an architectural defect" threshold — file-split deferral was premature) | — | — | not-applicable — re-evaluate when the file grows past 250 LOC |
+| 17 | `iroh_data/docs.redb` + `default-author` unencrypted at rest | `network/mod.rs::new` (Docs::persistent), `iroh_data/*` directory | apply XChaCha20-Poly1305 envelope to docs.redb or use iroh-docs native encryption if supported; also encrypt `default-author` (hex of author public key is fine to leak; the secret key for authors lives in docs.redb and IS sensitive). Blast radius on device theft: author secret-key compromise → impersonation on existing channels (NOT BIP39-seed compromise which stays PIN-encrypted via `encrypted_seed` envelope). Noted by Oracle as a gap in Debt #2 GREEN review | open, Phase 4 |
 
 ---
 

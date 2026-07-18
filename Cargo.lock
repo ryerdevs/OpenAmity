@@ -5366,6 +5366,7 @@ dependencies = [
  "iroh",
  "iroh-blobs",
  "iroh-docs",
+ "iroh-gossip",
  "opus",
  "rand 0.8.7",
  "redb 2.4.0",

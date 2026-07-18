@@ -116,9 +116,17 @@ operations cross layer boundaries only through `identity` or `storage` service f
    endpoints; `App` drains `ui_rx` via `use_resource` and writes `MessageReceived` into
    `Signal<Vec<Message>>`. See `design.md` §3.4.
 
-2. **`NetworkManager` is in-memory only.** `Node::memory()` state is lost on restart,
+2. **`NetworkManager` is in-memory only.** ~~`Node::memory()` state is lost on restart,
    contradicting the design ("channels are replicated documents"). redb persists only the
-   seed. Persisting `iroh-docs` state to disk is a Phase 2 goal.
+   seed. Persisting `iroh-docs` state to disk is a Phase 2 goal.~~
+   **RESOLVED 2026-07-17.** `Docs::memory()` for tests / `Docs::persistent("iroh_data")` for
+   prod wired. `Router` accepts `BLOBS_ALPN` + `GOSSIP_ALPN` + `DOCS_ALPN`. Real
+   `docs.create`/`import`/`set_bytes`/`subscribe`/`share`/`start_sync`. Default author
+   persisted via `author_default()` (`iroh_data/docs.redb` + `iroh_data/default-author` survive
+   binary restart). 3 async tests added; 8/8 cargo test pass. `iroh-gossip` direct dep `"0.101"`
+   added; iroh family pins tightened to `"1.0"`/`"0.101"`/`"0.103"` (partial Debt #14 close).
+   Oracle APPROVED 12/12 checklist items. See `design.md` §7.1 + §11 Debt #2 (also: Debt #17
+   opened — `docs.redb` and `default-author` unencrypted at rest, deferred to Phase 4).
 
 3. **`chat_area.rs` `send_msg` only mutates the local Signal.** ~~It never sends a
    `NetworkMessage::SendMessage` into `network_tx`. The Send path is half-wired.~~

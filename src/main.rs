@@ -29,9 +29,15 @@ fn main() {
     std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async move {
-            if let Ok(network_manager) = network::NetworkManager::new(network_tx, network_rx).await
+            match network::NetworkManager::new(
+                network_tx,
+                network_rx,
+                Some(std::path::PathBuf::from("iroh_data")),
+            )
+            .await
             {
-                network_manager.run().await;
+                Ok(network_manager) => network_manager.run().await,
+                Err(e) => tracing::error!("NetworkManager init failed: {e:?}"),
             }
         });
     });

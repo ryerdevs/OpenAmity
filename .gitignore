@@ -2,3 +2,4 @@ target/
 .env
 openamity.redb
 *.log
+iroh_data/
