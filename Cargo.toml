@@ -6,33 +6,36 @@ description = "Plataforma de comunicación P2P pura estilo Discord con privacida
 
 [dependencies]
 # GUI (Web/Desktop nativo)
-dioxus = { version = "*", features = ["desktop"] }
+dioxus = { version = "0.7", features = ["desktop"] }
 
 # Red y Sincronización
 iroh = "1.0"
 iroh-docs = "0.101"
-iroh-blobs = "0.103"
+iroh-blobs = { version = "0.103", features = ["fs-store"] }
 iroh-gossip = "0.101"
 
 # Audio
-cpal = "*"
-opus = "*"
-sonora = "*" 
-rubato = "*"
+cpal = "0.15"
+opus = "0.3"
+sonora = "0.1" 
+rubato = "0.15"
 
 # Almacenamiento local
-redb = "*"
+redb = "4.1"
 
 # Criptografía y Seguridad
-chacha20poly1305 = "*" 
-argon2 = "*" 
-ed25519-dalek = { version = "*", features = ["rand_core"] }
-zeroize = { version = "*", features = ["derive"] }
-bip39 = "*"
-rand = "*"
+chacha20poly1305 = "0.10" 
+argon2 = "0.5" 
+ed25519-dalek = { version = "2.2", features = ["rand_core"] }
+zeroize = { version = "1", features = ["derive"] }
+bip39 = "1.2"
+rand = "0.10"
+getrandom = "0.2"
 
 # Multimedia (Thumbnails)
-image = "*"
+image = "0.25"
+rfd = "0.15"
+base64 = "0.22"
 
 # Sistema
 tray-icon = "0.14"
@@ -50,6 +53,8 @@ tokio = { version = "1", features = ["full"] }
 anyhow = "1.0"
 futures = "0.3"
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.150"
+arboard = "3.6.1"
 
 
 # --- MEJORAS DE DESARROLLO (DEVELOPER EXPERIENCE) ---

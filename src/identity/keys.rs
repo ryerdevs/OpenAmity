@@ -1,9 +1,11 @@
 use argon2::Argon2;
 use bip39::{Language, Mnemonic};
 use ed25519_dalek::SigningKey;
-use rand::rngs::OsRng;
-use rand::RngCore;
 use zeroize::{Zeroize, ZeroizeOnDrop};
+
+fn fill_random(buf: &mut [u8]) {
+    getrandom::getrandom(buf).expect("RNG failure");
+}
 
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct SecureRootKey {
@@ -26,7 +28,7 @@ impl SessionKey {
 
 pub fn generate_new_seed_phrase() -> String {
     let mut entropy = [0u8; 16]; // 16 bytes = 12 words
-    OsRng.fill_bytes(&mut entropy);
+    fill_random(&mut entropy);
 
     // Generar mnemonic usando la API de bip39 1.2+
     let mnemonic = Mnemonic::from_entropy_in(Language::English, &entropy)
@@ -74,7 +76,7 @@ pub fn derive_encryption_key(pin: &str) -> Result<[u8; 32], &'static str> {
 pub fn generate_device_key() -> SigningKey {
     // Generamos 32 bytes de entropía segura manualmente para evitar el problema de features (rand_core)
     let mut secret_bytes = [0u8; 32];
-    OsRng.fill_bytes(&mut secret_bytes);
+    fill_random(&mut secret_bytes);
 
     // Creamos la llave a partir de los bytes (SecretKey es un alias de [u8; 32])
     SigningKey::from_bytes(&secret_bytes)

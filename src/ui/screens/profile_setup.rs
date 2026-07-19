@@ -1,12 +1,17 @@
 use crate::app::{AppState, SESSION_KEY, STORAGE};
 use crate::storage::db::Profile;
+use crate::ui::avatar::avatar_to_data_url;
 use dioxus::prelude::*;
 
 #[component]
 pub fn ProfileSetup(mut state: Signal<AppState>) -> Element {
-    let mut username = use_signal(|| String::new());
-    let mut display_name = use_signal(|| String::new());
+    let mut username = use_signal(String::new);
+    let mut display_name = use_signal(String::new);
+    let avatar_bytes = use_signal(|| None::<Vec<u8>>);
     let mut error_msg = use_signal(|| Option::<String>::None);
+
+    // Access the shared profile signal so we can update it after save.
+    let mut profile_signal = use_context::<Signal<Profile>>();
 
     rsx! {
         div { class: "min-h-screen bg-base-300 flex items-center justify-center p-4 font-sans",
@@ -25,11 +30,45 @@ pub fn ProfileSetup(mut state: Signal<AppState>) -> Element {
                     // Avatar uploader
                     div { class: "flex justify-center -mt-16 mb-6",
                         div { class: "relative group cursor-pointer",
+                            onclick: {
+                                let mut avatar_bytes = avatar_bytes;
+                                move |_| {
+                                    if let Some(path) = rfd::FileDialog::new()
+                                        .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp"])
+                                        .pick_file()
+                                    {
+                                        if let Ok(img) = image::open(&path) {
+                                            let resized = img.resize(
+                                                128,
+                                                128,
+                                                image::imageops::FilterType::Lanczos3,
+                                            );
+                                            let mut png_bytes = Vec::new();
+                                            if resized
+                                                .write_to(
+                                                    &mut std::io::Cursor::new(&mut png_bytes),
+                                                    image::ImageFormat::Png,
+                                                )
+                                                .is_ok()
+                                            {
+                                                avatar_bytes.set(Some(png_bytes));
+                                            }
+                                        }
+                                    }
+                                }
+                            },
                             div { class: "w-28 h-28 rounded-full bg-base-100 p-1.5 shadow-xl",
                                 div { class: "w-full h-full rounded-full bg-base-200 flex items-center justify-center overflow-hidden group-hover:bg-base-300 transition-colors border-2 border-dashed border-primary/50 group-hover:border-primary",
-                                    svg { class: "w-10 h-10 text-primary", fill: "none", view_box: "0 0 24 24", stroke: "currentColor", stroke_width: "2",
-                                        path { stroke_linecap: "round", stroke_linejoin: "round", d: "M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" }
-                                        path { stroke_linecap: "round", stroke_linejoin: "round", d: "M15 13a3 3 0 11-6 0 3 3 0 016 0z" }
+                                    if let Some(ref bytes) = *avatar_bytes.read() {
+                                        img {
+                                            src: "{avatar_to_data_url(bytes)}",
+                                            class: "w-full h-full rounded-full object-cover"
+                                        }
+                                    } else {
+                                        svg { class: "w-10 h-10 text-primary", fill: "none", view_box: "0 0 24 24", stroke: "currentColor", stroke_width: "2",
+                                            path { stroke_linecap: "round", stroke_linejoin: "round", d: "M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" }
+                                            path { stroke_linecap: "round", stroke_linejoin: "round", d: "M15 13a3 3 0 11-6 0 3 3 0 016 0z" }
+                                        }
                                     }
                                 }
                             }
@@ -104,9 +143,22 @@ pub fn ProfileSetup(mut state: Signal<AppState>) -> Element {
                                 let profile = Profile {
                                     display_name: display_name().trim().to_string(),
                                     username: username().trim().to_string(),
+                                    avatar: avatar_bytes(),
                                 };
                                 match storage.save_profile(session_key.expose(), &profile) {
-                                    Ok(()) => state.set(AppState::MainApp),
+                                    Ok(()) => {
+                                        tracing::info!(
+                                            "ProfileSetup: saved profile display_name='{}' avatar_len={}",
+                                            profile.display_name,
+                                            profile.avatar.as_ref().map(|a| a.len()).unwrap_or(0)
+                                        );
+                                        profile_signal.set(profile.clone());
+                                        tracing::info!(
+                                            "ProfileSetup: signal now avatar_len={}",
+                                            profile_signal.read().avatar.as_ref().map(|a| a.len()).unwrap_or(0)
+                                        );
+                                        state.set(AppState::MainApp);
+                                    }
                                     Err(e) => error_msg.set(Some(e.into())),
                                 }
                             },

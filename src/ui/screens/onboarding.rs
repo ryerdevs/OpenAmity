@@ -17,9 +17,9 @@ enum Step {
 #[component]
 pub fn Onboarding(mut state: Signal<AppState>) -> Element {
     let mut step = use_signal(|| Step::Welcome);
-    let mut seed = use_signal(|| String::new());
-    let mut password = use_signal(|| String::new());
-    let mut confirm_pwd = use_signal(|| String::new());
+    let mut seed = use_signal(String::new);
+    let mut password = use_signal(String::new);
+    let mut confirm_pwd = use_signal(String::new);
     let mut error_msg = use_signal(|| Option::<String>::None);
     let mut is_import = use_signal(|| false);
 
@@ -64,7 +64,7 @@ pub fn Onboarding(mut state: Signal<AppState>) -> Element {
                 // DaisyUI Steps for Progress
                 div { class: "bg-base-200 py-4 flex justify-center w-full",
                     ul { class: "steps steps-horizontal w-full px-8",
-                        li { class: format!("step {}", if step() != Step::Welcome { "step-primary" } else { "step-primary" }), "Inicio" }
+                        li { class: "step step-primary", "Inicio" }
                         li { class: format!("step {}", if step() == Step::Welcome { "" } else { "step-primary" }), "Seguridad" }
                         li { class: format!("step {}", if matches!(step(), Step::Welcome | Step::SecurityIntro | Step::ActionSelect) { "" } else { "step-primary" }), "Clave" }
                         li { class: format!("step {}", if matches!(step(), Step::GenerateSeed | Step::ImportSeed) { "step-primary" } else { "" }), "Semilla" }

@@ -1,14 +1,52 @@
+use crate::storage::db::Profile;
+use crate::ui::avatar::avatar_to_data_url;
 use dioxus::prelude::*;
 
 #[component]
 pub fn DmSidebar(on_open_settings: EventHandler<()>) -> Element {
+    let profile = use_context::<Signal<Profile>>();
+    tracing::info!(
+        "DmSidebar: profile display_name='{}' avatar_len={}",
+        profile.read().display_name,
+        profile.read().avatar.as_ref().map(|a| a.len()).unwrap_or(0)
+    );
+
+    let (avatar_letter, display_text) = {
+        let p = profile.read();
+        let letter = p
+            .display_name
+            .chars()
+            .next()
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_else(|| {
+                p.username
+                    .chars()
+                    .next()
+                    .map(|c| c.to_uppercase().to_string())
+                    .unwrap_or_else(|| "?".to_string())
+            });
+        let text = if p.display_name.is_empty() {
+            if p.username.is_empty() {
+                "Tú".to_string()
+            } else {
+                p.username.clone()
+            }
+        } else {
+            p.display_name.clone()
+        };
+        (letter, text)
+    };
     rsx! {
         div {
             class: "w-[240px] h-screen bg-[#2B2D31] flex flex-col flex-shrink-0",
 
             // Search / Top Bar
             div { class: "h-12 flex items-center px-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.2)] z-10",
-                button { class: "w-full bg-[#1E1F22] text-[#949BA4] text-xs text-left px-2 py-1.5 rounded outline-none hover:bg-[#35373C] transition-colors",
+                button {
+                    class: "w-full bg-[#1E1F22] text-[#949BA4] text-xs text-left px-2 py-1.5 rounded outline-none hover:bg-[#35373C] transition-colors",
+                    onclick: move |_| {
+                        tracing::info!("DmSidebar: Search clicked");
+                    },
                     "Buscar o iniciar una conversación"
                 }
             }
@@ -27,7 +65,13 @@ pub fn DmSidebar(on_open_settings: EventHandler<()>) -> Element {
                 // Mensajes Directos Header
                 div { class: "flex items-center text-[#949BA4] hover:text-[#DBDEE1] cursor-pointer mb-1 px-1 justify-between",
                     span { class: "text-[11px] font-bold uppercase tracking-wider", "Mensajes Directos" }
-                    span { class: "text-lg mr-1 cursor-pointer hover:text-[#F2F3F5]", "+" }
+                    span {
+                        class: "text-lg mr-1 cursor-pointer hover:text-[#F2F3F5]",
+                        onclick: move |_| {
+                            tracing::info!("DmSidebar: New DM clicked");
+                        },
+                        "+"
+                    }
                 }
 
                 // DM 1
@@ -77,11 +121,30 @@ pub fn DmSidebar(on_open_settings: EventHandler<()>) -> Element {
 
             // Perfil de Usuario (Abajo)
             div { class: "h-[52px] bg-[#232428] flex items-center px-2 gap-2 flex-shrink-0",
-                div { class: "w-8 h-8 rounded-full bg-[#5865F2] flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity",
-                    span { class: "text-white font-bold text-xs", "YO" }
+                {
+                    let p = profile.read();
+                    if let Some(ref avatar) = p.avatar {
+                        rsx! {
+                            img {
+                                src: "{avatar_to_data_url(avatar)}",
+                                class: "w-8 h-8 rounded-full object-cover flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity",
+                                onclick: move |_| on_open_settings.call(())
+                            }
+                        }
+                    } else {
+                        rsx! {
+                            div { 
+                                class: "w-8 h-8 rounded-full bg-[#5865F2] flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity",
+                                onclick: move |_| on_open_settings.call(()),
+                                span { class: "text-white font-bold text-xs", "{avatar_letter}" }
+                            }
+                        }
+                    }
                 }
-                div { class: "flex flex-col min-w-0 flex-1 py-1 cursor-pointer",
-                    div { class: "text-sm font-bold text-[#F2F3F5] truncate leading-tight", "CyberPunk99" }
+                div {
+                    class: "flex flex-col min-w-0 flex-1 py-1 cursor-pointer",
+                    onclick: move |_| on_open_settings.call(()),
+                    div { class: "text-sm font-bold text-[#F2F3F5] truncate leading-tight", "{display_text}" }
                     div { class: "text-[11px] text-[#949BA4] truncate leading-tight", "En línea" }
                 }
                 div { class: "flex items-center gap-1",

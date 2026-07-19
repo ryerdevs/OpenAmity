@@ -1,10 +1,13 @@
 use dioxus::prelude::*;
+use crate::ui::screens::main_layout::ModalState;
 
 #[derive(Clone, PartialEq)]
 pub enum MenuType {
     None,
     Server { name: String },
+    ServerHeader { server_id: String },
     Channel { name: String },
+    ChannelArea { server_id: String, name: String },
     Message { id: String },
     User { name: String },
 }
@@ -33,6 +36,7 @@ impl ContextMenuState {
 #[component]
 pub fn ContextMenuRoot() -> Element {
     let mut state = use_context::<ContextMenuState>();
+    let mut modal_state = use_context::<Signal<crate::ui::screens::main_layout::ModalState>>();
 
     let menu = (state.menu_type)();
 
@@ -77,6 +81,87 @@ pub fn ContextMenuRoot() -> Element {
                         }
                         div { class: "w-full h-[1px] bg-[#2B2D31] my-1" }
                         div { class: "px-2 py-1.5 mx-2 hover:bg-[#F23F43] text-[#F23F43] hover:text-white text-sm font-medium rounded cursor-pointer transition-colors", "Abandonar servidor" }
+                    },
+                    MenuType::ChannelArea { server_id, name: _ } => {
+                        rsx! {
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; let s_id = server_id.clone(); move |_| { modal_state.set(ModalState::CreateChannel(s_id.clone())); s.close(); } },
+                                span { "Crear canal" }
+                                span { class: "text-xs opacity-70", "➕" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Crear categoría"); s.close(); } },
+                                span { "Crear categoría" }
+                                span { class: "text-xs opacity-70", "📁" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Crear evento"); s.close(); } },
+                                span { "Crear evento" }
+                                span { class: "text-xs opacity-70", "📅" }
+                            }
+                            div { class: "w-full h-[1px] bg-[#2B2D31] my-1" }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Mostrar canales silenciados"); s.close(); } },
+                                span { "Mostrar canales silenciados" }
+                                div { class: "w-4 h-4 border border-[#80848E] rounded flex items-center justify-center bg-transparent" }
+                            }
+                        }
+                    }
+                    MenuType::ServerHeader { server_id } => {
+                        let s_id_for_invite = server_id.clone();
+                        rsx! {
+                            div { class: "px-2 py-1.5 mx-2 text-[#5865F2] hover:bg-[#5865F2] hover:text-white text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: move |_| {
+                                    modal_state.set(ModalState::InvitePeople(s_id_for_invite.clone()));
+                                    state.close();
+                                },
+                                span { "Invitar gente" }
+                                span { class: "text-xs opacity-80", "👤+" }
+                            }
+                            div { class: "w-full h-[1px] bg-[#2B2D31] my-1" }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Ajustes del servidor"); s.close(); } },
+                                span { "Ajustes del servidor" }
+                                span { class: "text-xs opacity-70", "⚙️" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Gestión de roles"); s.close(); } },
+                                span { "Gestión de roles" }
+                                span { class: "text-xs opacity-70", "🛡️" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; let s_id = server_id.clone(); move |_| { modal_state.set(ModalState::CreateChannel(s_id.clone())); s.close(); } },
+                                span { "Crear canal" }
+                                span { class: "text-xs opacity-70", "➕" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Crear categoría"); s.close(); } },
+                                span { "Crear categoría" }
+                                span { class: "text-xs opacity-70", "📁" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Crear evento"); s.close(); } },
+                                span { "Crear evento" }
+                                span { class: "text-xs opacity-70", "📅" }
+                            }
+                            div { class: "w-full h-[1px] bg-[#2B2D31] my-1" }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Notificaciones"); s.close(); } },
+                                span { "Notificaciones" }
+                                span { class: "text-xs opacity-70", "🔔" }
+                            }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#5865F2] hover:text-white text-[#DBDEE1] text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; move |_| { tracing::info!("Ajustes de privacidad"); s.close(); } },
+                                span { "Ajustes de privacidad" }
+                                span { class: "text-xs opacity-70", "🔒" }
+                            }
+                            div { class: "w-full h-[1px] bg-[#2B2D31] my-1" }
+                            div { class: "px-2 py-1.5 mx-2 hover:bg-[#F23F43] text-[#F23F43] hover:text-white text-sm font-medium rounded cursor-pointer transition-colors flex justify-between items-center",
+                                onclick: { let mut s = state; let sid = server_id.clone(); move |_| { tracing::info!("Abandonar servidor {}", sid); s.close(); } },
+                                span { "Abandonar servidor" }
+                                span { class: "text-xs opacity-70", "🚪" }
+                            }
+                        }
                     },
                     MenuType::Channel { name } => rsx! {
                         div { class: "px-2 py-1.5 mx-2 text-[#DBDEE1] text-xs font-bold uppercase truncate border-b border-[#2B2D31] mb-1", "#{name}" }

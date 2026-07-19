@@ -9,7 +9,7 @@ pub mod network;
 pub mod storage;
 pub mod ui;
 
-use app::{App, UiBridge, UI_BRIDGE};
+use app::{App, UiBridge, UI_BRIDGE, STORAGE};
 use tokio::sync::mpsc;
 
 fn main() {
@@ -24,6 +24,14 @@ fn main() {
     };
     if UI_BRIDGE.set(bridge).is_err() {
         tracing::error!("UI_BRIDGE already set — main called twice?");
+    }
+
+    if let Ok(db) = storage::db::Storage::new("openamity.redb") {
+        if STORAGE.set(Arc::new(db)).is_err() {
+            tracing::error!("STORAGE already set");
+        }
+    } else {
+        tracing::error!("Failed to initialize database");
     }
 
     std::thread::spawn(move || {

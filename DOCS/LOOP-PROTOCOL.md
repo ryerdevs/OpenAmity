@@ -1,26 +1,47 @@
-# OpenAmity Loop Protocol (Adapted from OhMyOpenAgent)
+# OpenAmity Loop Protocol
 
-Este documento define el protocolo estricto de ejecución para cualquier agente (Sisyphus, Hephaestus, Prometheus, Oracle) que opere en el proyecto OpenAmity.
+Define el protocolo de ejecución para cualquier agente que opere en el repositorio
+OpenAmity. Aplica a todo trabajo que modifique código, arquitectura o revise cambios.
 
 ## Estructura de Directorios
-- `DOCS/plans/`: Aquí se guardan los planes estratégicos generados por Prometheus. Nunca se empieza una implementación pesada sin un plan aquí.
-- `DOCS/evidence/`: Aquí se guardan las evidencias de QA (logs, screenshots, resultados de curl) para probar que algo funciona en la realidad, no solo en los tests.
 
-## El Loop de Ejecución (Hephaestus / Worker)
-Cualquier agente que modifique código DEBE seguir el protocolo PIN → RED → GREEN → SURFACE → CLEAN.
+- `DOCS/plans/` — Planes estratégicos antes de implementación pesada. Una feature no
+  trivial no se empieza sin un plan aquí. Planes cerrados se mantienen como historial.
+- `DOCS/evidence/` — Evidencia de QA (logs, screenshots, salidas de comandos). Demuestra
+  que algo funciona en la realidad, no solo en los tests.
 
-1. **Bootstrap & Notepad**: El agente abre un archivo temporal (`DOCS/evidence/notepad-<tarea>.md`) para llevar el estado (Now, Todo, Findings).
-2. **PIN & RED (Prueba Inicial)**: Antes de tocar código de producción, el agente escribe un test que falla, o ejecuta un comando que falla, y guarda la salida como evidencia de que el problema existe.
-3. **GREEN (Implementación)**: El agente escribe el código de producción mínimo necesario para que la prueba pase.
-4. **SURFACE (QA Manual)**: El agente DEBE probar el cambio en la superficie real (ej. ejecutar la UI web y probar un click, compilar el binario y ejecutar `--help`, o hacer un `curl`).
-5. **CLEAN (Limpieza)**: El agente destruye cualquier proceso, servidor o navegador que haya levantado para QA.
+## Loop de Ejecución
 
-## Verification Gate (Oracle)
-Si la tarea toca infraestructura, concurrencia, bases de datos o arquitectura de carpetas, el orquestador (Sisyphus) DEBE pausar e invocar a `oracle` para que lea el PR o el diff. 
-El veredicto de Oracle es **VINCULANTE**. Si hay errores, la tarea vuelve a Hephaestus.
+Cualquier agente que modifique código de producción sigue el protocolo
+**PIN → RED → GREEN → SURFACE → CLEAN**.
 
-## Reglas de Cierre (Stop Rules)
-Ningún agente puede decir "He terminado" o "El código está listo" sin antes:
-1. Proveer la ruta de la evidencia (`DOCS/evidence/...`).
-2. Demostrar que los diagnósticos LSP están limpios.
-3. Demostrar que la feature fue probada manualmente (SURFACE).
+1. **Bootstrap & Notepad**: Abrir `DOCS/evidence/notepad-<tarea>.md` para registrar estado
+   (Now, Todo, Findings, decisiones). Si el archivo no existe, crearlo.
+2. **PIN**: Escribir o refrescar el plan en `DOCS/plans/<slug>.md` (cuando aplique) y leer
+   `AGENTS.md` + `design.md` antes de tocar código de producción.
+3. **RED**: Antes de tocar código de producción, escribir un test que falle o ejecutar un
+   comando que falle, y guardar la salida como evidencia de que el problema existe.
+4. **GREEN**: Escribir el código de producción mínimo necesario para que la prueba pase.
+5. **SURFACE**: Probar el cambio en la superficie real — ejecutar la GUI, compilar el
+   binario y correr `--help`, hacer un `curl`, etc. No es suficiente con tests pasando.
+6. **CLEAN**: Destruir cualquier proceso, servidor o navegador levantado para QA. Aplicar
+   `cargo fmt`, `cargo clippy --all-targets -- -D warnings`. Guardar evidencias.
+
+## Verification Gate
+
+Para cambios que tocan infraestructura, criptografía, concurrencia, bases de datos o la
+estructura de carpetas: pausar y pedir a un agente de revisión (role de reviewer, no a un
+nombre específico) que lea el diff. El veredicto del revisor es **vinculante**. Si hay
+errores que bloquean, el cambio vuelve al implementador.
+
+## Stop Rules — cuándo declarar "terminado"
+
+Ningún agente puede decir "he terminado" o "el código está listo" sin antes:
+
+1. Proveer la ruta de la evidencia en `DOCS/evidence/`.
+2. Demostrar que los diagnósticos del compilador (`cargo check`, `cargo clippy -- -D warnings`)
+   están limpios en los archivos modificados.
+3. Demostrar que la feature fue probada en su superficie real (SURFACE).
+
+Si una de las tres no se puede satisfacer, declarar el gap explícitamente en el mensaje
+final — no callarlo.

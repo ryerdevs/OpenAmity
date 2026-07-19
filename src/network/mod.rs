@@ -1,7 +1,7 @@
 use anyhow::Result;
 use futures::StreamExt;
 use iroh::{endpoint::presets, protocol::Router, Endpoint};
-use iroh_blobs::{store::mem::MemStore, BlobsProtocol, ALPN as BLOBS_ALPN};
+use iroh_blobs::{store::fs::FsStore, ticket::BlobTicket, BlobsProtocol, ALPN as BLOBS_ALPN};
 use iroh_docs::{
     api::{protocol::ShareMode, Doc},
     engine::LiveEvent,
@@ -19,28 +19,53 @@ use tokio::sync::mpsc;
 
 #[derive(Debug, Clone)]
 pub enum NetworkMessage {
-    // Commands from UI
-    CreateChannel,
-    JoinChannel {
+    CreateServer {
+        name: String,
+    },
+    LoadServer {
+        server_id: String,
+    },
+    JoinServer {
         ticket_str: String,
     },
     SendMessage {
-        channel_id: String,
+        server_id: String,
+        channel_name: String,
         content: String,
+    },
+    SendBlob {
+        server_id: String,
+        channel_name: String,
+        file_name: String,
+        file_bytes: Vec<u8>,
+    },
+    ExportBlob {
+        blob_hash: String,
+        destination_path: String,
     },
 
     // Events to UI
-    ChannelCreated {
-        channel_id: String,
+    ServerCreated {
+        server_id: String,
+        name: String,
         ticket_str: String,
     },
-    ChannelJoined {
-        channel_id: String,
+    ServerJoined {
+        server_id: String,
     },
     MessageReceived {
-        channel_id: String,
+        server_id: String,
+        channel_name: String,
         author: String,
         content: String,
+    },
+    BlobReceived {
+        server_id: String,
+        channel_name: String,
+        author: String,
+        file_name: String,
+        file_size: u64,
+        blob_hash: String,
     },
     Error {
         message: String,
@@ -51,7 +76,7 @@ pub struct NetworkManager {
     #[allow(dead_code)]
     endpoint: Endpoint,
     docs: Docs,
-    blobs: MemStore,
+    blobs: FsStore,
     author: AuthorId,
     channels: Arc<RwLock<HashMap<String, Doc>>>,
     ui_tx: mpsc::Sender<NetworkMessage>,
@@ -66,7 +91,17 @@ impl NetworkManager {
     ) -> Result<Self> {
         let endpoint = Endpoint::builder(presets::N0).bind().await?;
 
-        let blobs = MemStore::default();
+        let blobs = match &storage_path {
+            None => {
+                let temp_dir = std::env::temp_dir().join(format!("openamity_test_blobs_{}", std::process::id()));
+                std::fs::create_dir_all(&temp_dir).map_err(|e| anyhow::anyhow!("iroh blobs temp mkdir: {e}"))?;
+                FsStore::load(&temp_dir).await?
+            }
+            Some(dir) => {
+                std::fs::create_dir_all(dir).map_err(|e| anyhow::anyhow!("iroh blobs mkdir: {e}"))?;
+                FsStore::load(dir).await?
+            }
+        };
         let gossip = Gossip::builder().spawn(endpoint.clone());
 
         let docs_builder = match &storage_path {
@@ -87,6 +122,9 @@ impl NetworkManager {
             .spawn();
 
         let author = docs.author_default().await?;
+
+        // Store the local author id so the UI can detect own messages.
+        let _ = crate::app::LOCAL_AUTHOR_ID.set(author.to_string());
 
         Ok(Self {
             endpoint,
@@ -113,56 +151,89 @@ impl NetworkManager {
 
     async fn handle_ui_message(&mut self, msg: NetworkMessage) -> Result<()> {
         match msg {
-            NetworkMessage::CreateChannel => {
+            NetworkMessage::CreateServer { name } => {
                 let doc = self.docs.create().await?;
-                let channel_id = doc.id().to_string();
+                
+                // Save the server name in the doc
+                doc.set_bytes(self.author, "meta:name", name.clone().into_bytes()).await?;
+
+                let server_id = doc.id().to_string();
                 let ticket = doc.share(ShareMode::Write, Default::default()).await?;
                 let events = doc.subscribe().await?;
                 doc.start_sync(vec![]).await?;
                 self.channels
                     .write()
                     .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
-                    .insert(channel_id.clone(), doc);
+                    .insert(server_id.clone(), doc);
                 let _ = self
                     .ui_tx
-                    .send(NetworkMessage::ChannelCreated {
-                        channel_id: channel_id.clone(),
+                    .send(NetworkMessage::ServerCreated {
+                        server_id: server_id.clone(),
+                        name,
                         ticket_str: ticket.to_string(),
                     })
                     .await;
-                self.spawn_doc_listener(channel_id, events);
+                self.spawn_doc_listener(server_id, events);
             }
-            NetworkMessage::JoinChannel { ticket_str } => {
+            NetworkMessage::JoinServer { ticket_str } => {
                 let ticket: DocTicket = ticket_str.parse()?;
                 let doc = self.docs.import(ticket).await?;
-                let channel_id = doc.id().to_string();
+                let server_id = doc.id().to_string();
                 let events = doc.subscribe().await?;
                 doc.start_sync(vec![]).await?;
                 self.channels
                     .write()
                     .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
-                    .insert(channel_id.clone(), doc);
+                    .insert(server_id.clone(), doc);
                 let _ = self
                     .ui_tx
-                    .send(NetworkMessage::ChannelJoined {
-                        channel_id: channel_id.clone(),
+                    .send(NetworkMessage::ServerJoined {
+                        server_id: server_id.clone(),
                     })
                     .await;
-                self.spawn_doc_listener(channel_id, events);
+                self.spawn_doc_listener(server_id, events);
+            }
+            NetworkMessage::LoadServer { server_id } => {
+                use std::str::FromStr;
+                if let Ok(namespace) = iroh_docs::NamespaceId::from_str(&server_id) {
+                    if let Some(doc) = self.docs.open(namespace).await? {
+                        self.channels
+                            .write()
+                            .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
+                            .insert(server_id.clone(), doc.clone());
+                        let events = doc.subscribe().await?;
+                        
+                        let ui_tx = self.ui_tx.clone();
+                        let blobs = self.blobs.clone();
+                        let s_id = server_id.clone();
+                        let mut query = Box::pin(doc.get_many(iroh_docs::store::Query::all()).await?);
+                        tokio::spawn(async move {
+                            while let Some(Ok(entry)) = query.next().await {
+                                if let Some(msg) = decode_entry(&blobs, &entry, &s_id).await {
+                                    let _ = ui_tx.send(msg).await;
+                                }
+                            }
+                        });
+
+                        self.spawn_doc_listener(server_id, events);
+                    }
+                }
             }
             NetworkMessage::SendMessage {
-                channel_id,
+                server_id,
+                channel_name,
                 content,
             } => {
                 let doc = self
                     .channels
                     .read()
                     .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
-                    .get(&channel_id)
+                    .get(&server_id)
                     .cloned()
-                    .ok_or_else(|| anyhow::anyhow!("channel not found: {}", channel_id))?;
+                    .ok_or_else(|| anyhow::anyhow!("server not found: {}", server_id))?;
                 let key = format!(
-                    "msg:{:020}",
+                    "msg:{}:{:020}",
+                    channel_name,
                     SystemTime::now()
                         .duration_since(UNIX_EPOCH)
                         .map(|d| d.as_nanos())
@@ -170,6 +241,42 @@ impl NetworkManager {
                 );
                 doc.set_bytes(self.author, key, content.into_bytes())
                     .await?;
+            }
+            NetworkMessage::SendBlob {
+                server_id,
+                channel_name,
+                file_name,
+                file_bytes,
+            } => {
+                let doc = self
+                    .channels
+                    .read()
+                    .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
+                    .get(&server_id)
+                    .cloned()
+                    .ok_or_else(|| anyhow::anyhow!("server not found: {}", server_id))?;
+                let tag = self.blobs.add_bytes(file_bytes).await?;
+                let ticket = BlobTicket::new(
+                    self.endpoint.id().into(),
+                    tag.hash,
+                    tag.format,
+                );
+                let key = format!(
+                    "blob:{}:{:020}:{}",
+                    channel_name,
+                    SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or_default(),
+                    file_name,
+                );
+                doc.set_bytes(self.author, key, ticket.to_string().into_bytes())
+                    .await?;
+            }
+            NetworkMessage::ExportBlob { blob_hash, destination_path } => {
+                let hash: iroh_blobs::Hash = blob_hash.parse().map_err(|e| anyhow::anyhow!("invalid hash: {}", e))?;
+                let bytes = self.blobs.blobs().get_bytes(hash).await?;
+                std::fs::write(&destination_path, bytes.to_vec())?;
             }
             _ => {}
         }
@@ -212,15 +319,49 @@ impl NetworkManager {
     }
 }
 
-async fn decode_entry(blobs: &MemStore, entry: &Entry, channel_id: &str) -> Option<NetworkMessage> {
-    let hash = entry.content_hash();
-    let bytes = blobs.blobs().get_bytes(hash).await.ok()?;
-    let content = String::from_utf8(bytes.to_vec()).ok()?;
-    Some(NetworkMessage::MessageReceived {
-        channel_id: channel_id.to_string(),
-        author: entry.author().to_string(),
-        content,
-    })
+async fn decode_entry(blobs: &FsStore, entry: &Entry, server_id: &str) -> Option<NetworkMessage> {
+    let key_bytes = entry.id().key();
+    let key_str = std::str::from_utf8(key_bytes).ok()?;
+    let mut parts = key_str.split(':');
+    let prefix = parts.next()?;
+
+    if prefix == "msg" {
+        let channel_name = parts.next()?.to_string();
+        let hash = entry.content_hash();
+        let bytes = blobs.blobs().get_bytes(hash).await.ok()?;
+        let content = String::from_utf8(bytes.to_vec()).ok()?;
+        Some(NetworkMessage::MessageReceived {
+            server_id: server_id.to_string(),
+            channel_name,
+            author: entry.author().to_string(),
+            content,
+        })
+    } else if prefix == "blob" {
+        let channel_name = parts.next()?.to_string();
+        // Skip the timestamp part
+        let _timestamp = parts.next()?;
+        let file_name = parts.next().unwrap_or("unknown").to_string();
+        let hash = entry.content_hash();
+        let bytes = blobs.blobs().get_bytes(hash).await.ok()?;
+        let ticket_str = String::from_utf8(bytes.to_vec()).ok()?;
+        let ticket: BlobTicket = ticket_str.parse().ok()?;
+        let file_size = blobs
+            .blobs()
+            .get_bytes(ticket.hash())
+            .await
+            .map(|b| b.len() as u64)
+            .unwrap_or(0);
+        Some(NetworkMessage::BlobReceived {
+            server_id: server_id.to_string(),
+            channel_name,
+            author: entry.author().to_string(),
+            file_name,
+            file_size,
+            blob_hash: ticket.hash().to_string(),
+        })
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -241,25 +382,26 @@ mod tests {
         let mut nm = NetworkManager::new(ui_tx, network_rx, None)
             .await
             .expect("nm init");
-        nm.handle_ui_message(NetworkMessage::CreateChannel)
+        nm.handle_ui_message(NetworkMessage::CreateServer { name: "test".to_string() })
             .await
             .expect("create");
         let msg = timeout(Duration::from_secs(2), ui_rx.recv())
             .await
-            .expect("timed out waiting for ChannelCreated")
+            .expect("timed out waiting for ServerCreated")
             .expect("channel closed");
         match msg {
-            NetworkMessage::ChannelCreated {
-                channel_id,
+            NetworkMessage::ServerCreated {
+                server_id,
+                name: _,
                 ticket_str,
             } => {
                 assert!(
-                    !channel_id.is_empty(),
-                    "channel_id should be NamespaceId hex"
+                    !server_id.is_empty(),
+                    "server_id should be NamespaceId hex"
                 );
                 let _ticket: DocTicket = ticket_str.parse().expect("parseable DocTicket");
             }
-            other => panic!("expected ChannelCreated, got {other:?}"),
+            other => panic!("expected ServerCreated, got {other:?}"),
         }
     }
 
@@ -273,19 +415,20 @@ mod tests {
         let mut nm = NetworkManager::new(ui_tx, network_rx, None)
             .await
             .expect("nm init");
-        nm.handle_ui_message(NetworkMessage::CreateChannel)
+        nm.handle_ui_message(NetworkMessage::CreateServer { name: "test".to_string() })
             .await
             .expect("create");
-        let channel_id = match timeout(Duration::from_secs(2), ui_rx.recv())
+        let server_id = match timeout(Duration::from_secs(2), ui_rx.recv())
             .await
-            .expect("timed out waiting for ChannelCreated")
+            .expect("timed out waiting for ServerCreated")
             .expect("channel closed")
         {
-            NetworkMessage::ChannelCreated { channel_id, .. } => channel_id,
-            other => panic!("expected ChannelCreated, got {other:?}"),
+            NetworkMessage::ServerCreated { server_id, .. } => server_id,
+            other => panic!("expected ServerCreated, got {other:?}"),
         };
         nm.handle_ui_message(NetworkMessage::SendMessage {
-            channel_id: channel_id.clone(),
+            server_id: server_id.clone(),
+            channel_name: "general".to_string(),
             content: "hello world".to_string(),
         })
         .await
@@ -296,11 +439,13 @@ mod tests {
             .expect("channel closed");
         match msg {
             NetworkMessage::MessageReceived {
-                channel_id: cid,
+                server_id: sid,
+                channel_name: cname,
                 content,
                 ..
             } => {
-                assert_eq!(cid, channel_id);
+                assert_eq!(sid, server_id);
+                assert_eq!(cname, "general");
                 assert_eq!(content, "hello world");
             }
             other => panic!("expected MessageReceived, got {other:?}"),
