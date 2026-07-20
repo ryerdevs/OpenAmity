@@ -115,7 +115,7 @@ pub fn ChatArea(active_server: String) -> Element {
                                 .get()
                                 .map(|id| id == &msg.author)
                                 .unwrap_or(false);
-                            
+
                             let avatar_letter = author_display.chars().next().unwrap_or('?');
                             rsx! {
                                 div {

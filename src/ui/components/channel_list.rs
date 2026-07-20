@@ -7,9 +7,13 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
     let mut servers = consume_context::<Signal<Vec<crate::app::ServerData>>>();
     let mut active_channel = consume_context::<Signal<String>>();
     let profile = use_context::<Signal<Profile>>();
-    
+
     // Find the current server data
-    let server_data = servers.read().iter().find(|s| s.id == active_server).cloned();
+    let server_data = servers
+        .read()
+        .iter()
+        .find(|s| s.id == active_server)
+        .cloned();
     let (server_name, channels_list) = match server_data {
         Some(s) => (s.name.clone(), s.channels.clone()),
         None => ("Desconocido".to_string(), vec![]),
@@ -45,7 +49,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
             class: "w-[240px] h-screen bg-[#2B2D31] flex flex-col flex-shrink-0",
 
             // Header del Servidor
-            div { 
+            div {
                 class: "h-12 flex items-center px-4 shadow-[0_1px_2px_rgba(0,0,0,0.2)] hover:bg-[#35373C] cursor-pointer transition-colors z-10 relative",
                 onclick: {
                     let s_id = active_server.clone();
@@ -65,7 +69,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
             }
 
             // Lista de Canales
-            div { 
+            div {
                 class: "flex-1 overflow-y-auto px-2 py-4 custom-scrollbar",
                 oncontextmenu: {
                     let s_id = active_server.clone();
@@ -79,7 +83,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
                         state.menu_type.set(crate::ui::components::context_menu::MenuType::ChannelArea { server_id: s_id.clone(), name: s_name.clone() });
                     }
                 },
-                
+
                 // Categoría Texto
                 div { class: "flex items-center text-[#949BA4] hover:text-[#DBDEE1] cursor-pointer mb-1 px-1 justify-between group",
                     div { class: "flex items-center",
@@ -88,7 +92,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
                         }
                         span { class: "text-[11px] font-bold uppercase tracking-wider", "Canales de Texto" }
                     }
-                    div { 
+                    div {
                         class: "opacity-0 group-hover:opacity-100 p-1 hover:bg-[#35373C] rounded",
                         onclick: {
                             let s_id = active_server.clone();
@@ -113,7 +117,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
 
                 for (_i, channel) in channels_list.into_iter().enumerate() {
                     div {
-                        class: format!("flex items-center px-2 py-1.5 mx-1 rounded cursor-pointer mb-[2px] {}", 
+                        class: format!("flex items-center px-2 py-1.5 mx-1 rounded cursor-pointer mb-[2px] {}",
                             if active_channel() == channel { "bg-[#3F4147] text-[#F2F3F5]" } else { "hover:bg-[#35373C] text-[#949BA4] hover:text-[#DBDEE1]" }
                         ),
                         onclick: {
@@ -154,7 +158,7 @@ pub fn ChannelList(active_server: String, on_open_settings: EventHandler<()>) ->
                         }
                     } else {
                         rsx! {
-                            div { 
+                            div {
                                 class: "w-8 h-8 rounded-full bg-[#5865F2] flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity",
                                 onclick: move |_| on_open_settings.call(()),
                                 span { class: "text-white font-bold text-xs", "{avatar_letter}" }

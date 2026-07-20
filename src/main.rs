@@ -9,7 +9,7 @@ pub mod network;
 pub mod storage;
 pub mod ui;
 
-use app::{App, UiBridge, UI_BRIDGE, STORAGE};
+use app::{App, UiBridge, STORAGE, UI_BRIDGE};
 use tokio::sync::mpsc;
 
 fn main() {

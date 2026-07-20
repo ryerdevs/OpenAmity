@@ -4,7 +4,7 @@ use crate::ui::components::chat_area::ChatArea;
 use crate::ui::components::context_menu::{ContextMenuRoot, ContextMenuState};
 use crate::ui::components::dm_sidebar::DmSidebar;
 use crate::ui::components::friends_area::FriendsArea;
-use crate::ui::components::modals::{CreateServerModal, UserSettingsModal, InviteModal};
+use crate::ui::components::modals::{CreateServerModal, InviteModal, UserSettingsModal};
 use crate::ui::components::server_rail::ServerRail;
 use dioxus::prelude::*;
 
@@ -28,17 +28,17 @@ enum MainView {
 pub fn MainApp(mut state: Signal<AppState>) -> Element {
     let mut modal = use_signal(|| ModalState::None);
     let mut view = use_signal(|| MainView::Home);
-    
+
     // Provide a state for active channel
     let active_channel = use_signal(|| "general".to_string());
     use_context_provider(|| active_channel);
 
     // Provide the Context Menu State to all children
     use_context_provider(ContextMenuState::new);
-    
+
     // Provide ModalState so deeply nested components can open modals
     use_context_provider(|| modal);
-    
+
     // Provide a state for the servers list, starts empty for new accounts
     // (This context is actually already provided in App, so we don't need to provide it again here)
     // Wait, if it's provided in App, providing it again here shadows it!

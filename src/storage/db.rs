@@ -43,7 +43,7 @@ impl Profile {
         }
         let dn_len = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
         let un_len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
-        
+
         let is_old_format = bytes.len() == 8 + dn_len + un_len;
         let has_avatar = !is_old_format && bytes.len() >= 12;
 
@@ -53,10 +53,9 @@ impl Profile {
         }
         let display_name = String::from_utf8(bytes[header_len..header_len + dn_len].to_vec())
             .map_err(|_| "display_name no es UTF-8 válido")?;
-        let username = String::from_utf8(
-            bytes[header_len + dn_len..header_len + dn_len + un_len].to_vec(),
-        )
-        .map_err(|_| "username no es UTF-8 válido")?;
+        let username =
+            String::from_utf8(bytes[header_len + dn_len..header_len + dn_len + un_len].to_vec())
+                .map_err(|_| "username no es UTF-8 válido")?;
         let avatar = if has_avatar {
             let av_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
             if bytes.len() < header_len + dn_len + un_len + av_len {
@@ -65,7 +64,10 @@ impl Profile {
             if av_len == 0 {
                 None
             } else {
-                Some(bytes[header_len + dn_len + un_len..header_len + dn_len + un_len + av_len].to_vec())
+                Some(
+                    bytes[header_len + dn_len + un_len..header_len + dn_len + un_len + av_len]
+                        .to_vec(),
+                )
             }
         } else {
             None
@@ -86,11 +88,10 @@ pub struct Storage {
 impl Storage {
     /// Crea o abre la base de datos embebida redb
     pub fn new<P: AsRef<Path>>(path: P) -> Result<Self, &'static str> {
-        let db = Database::create(path)
-            .map_err(|e| {
-                tracing::error!("redb init error: {e:?}");
-                "Error al inicializar redb"
-            })?;
+        let db = Database::create(path).map_err(|e| {
+            tracing::error!("redb init error: {e:?}");
+            "Error al inicializar redb"
+        })?;
 
         // Inicializamos las tablas vacías si no existen
         let write_txn = db.begin_write().map_err(|_| "Error de transacción")?;
@@ -142,7 +143,9 @@ impl Storage {
 
     pub fn load_servers_json(&self) -> Result<Vec<u8>, &'static str> {
         let read_txn = self.db.begin_read().map_err(|_| "Error tx read")?;
-        let table = read_txn.open_table(SERVERS_TABLE).map_err(|_| "Error tabla")?;
+        let table = read_txn
+            .open_table(SERVERS_TABLE)
+            .map_err(|_| "Error tabla")?;
         if let Some(entry) = table.get("servers_list").map_err(|_| "Error reading")? {
             Ok(entry.value().to_vec())
         } else {
@@ -166,7 +169,9 @@ impl Storage {
 
     pub fn load_friends_json(&self) -> Result<Vec<u8>, &'static str> {
         let read_txn = self.db.begin_read().map_err(|_| "Error tx read")?;
-        let table = read_txn.open_table(FRIENDS_TABLE).map_err(|_| "Error tabla")?;
+        let table = read_txn
+            .open_table(FRIENDS_TABLE)
+            .map_err(|_| "Error tabla")?;
         if let Some(entry) = table.get("friends_list").map_err(|_| "Error reading")? {
             Ok(entry.value().to_vec())
         } else {

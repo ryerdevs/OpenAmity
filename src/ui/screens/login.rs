@@ -16,7 +16,7 @@ pub fn Login(mut state: Signal<AppState>) -> Element {
                     Ok(_) => {
                         // Seed is valid! Restore session key
                         let _ = SESSION_KEY.set(keys::SessionKey::new(enc_key));
-                        
+
                         // Check if profile exists
                         if let Ok(Some(_)) = storage.load_profile(&enc_key) {
                             state.set(AppState::MainApp);

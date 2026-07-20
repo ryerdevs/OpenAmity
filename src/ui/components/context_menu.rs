@@ -1,5 +1,5 @@
-use dioxus::prelude::*;
 use crate::ui::screens::main_layout::ModalState;
+use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq)]
 pub enum MenuType {
