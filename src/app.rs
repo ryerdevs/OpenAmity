@@ -2,9 +2,9 @@ use crate::identity::keys::SessionKey;
 use crate::network::NetworkMessage;
 use crate::storage::db::{Profile, Storage};
 use crate::ui::components::chat_area::{Attachment, Message};
+use crate::ui::screens::login::Login;
 use crate::ui::screens::main_layout::MainApp;
 use crate::ui::screens::onboarding::Onboarding;
-use crate::ui::screens::login::Login;
 use crate::ui::screens::profile_setup::ProfileSetup;
 use dioxus::prelude::*;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -62,7 +62,8 @@ pub fn App() -> Element {
     let messages = use_context_provider(|| Signal::new(Vec::<Message>::new()));
     // Load initial servers list
     let initial_servers: Vec<ServerData> = if let Some(storage) = STORAGE.get() {
-        storage.load_servers_json()
+        storage
+            .load_servers_json()
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
@@ -72,7 +73,8 @@ pub fn App() -> Element {
     let servers = use_context_provider(|| Signal::new(initial_servers));
 
     let initial_friends: Vec<FriendData> = if let Some(storage) = STORAGE.get() {
-        storage.load_friends_json()
+        storage
+            .load_friends_json()
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
@@ -121,9 +123,11 @@ pub fn App() -> Element {
             // Tell NetworkManager to load persisted servers
             let current_servers = servers.read().clone();
             for srv in current_servers {
-                let _ = bridge.tx.try_send(crate::network::NetworkMessage::LoadServer {
-                    server_id: srv.id.clone(),
-                });
+                let _ = bridge
+                    .tx
+                    .try_send(crate::network::NetworkMessage::LoadServer {
+                        server_id: srv.id.clone(),
+                    });
             }
 
             while let Some(msg) = rx.recv().await {
@@ -214,7 +218,9 @@ pub fn apply_received_message(
             });
             servers_changed = true;
         }
-        NetworkMessage::ServerJoined { server_id } if !servers.iter().any(|s| s.id == *server_id) => {
+        NetworkMessage::ServerJoined { server_id }
+            if !servers.iter().any(|s| s.id == *server_id) =>
+        {
             servers.push(ServerData {
                 id: server_id.clone(),
                 name: "Servidor Nuevo".to_string(),

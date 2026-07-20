@@ -93,12 +93,15 @@ impl NetworkManager {
 
         let blobs = match &storage_path {
             None => {
-                let temp_dir = std::env::temp_dir().join(format!("openamity_test_blobs_{}", std::process::id()));
-                std::fs::create_dir_all(&temp_dir).map_err(|e| anyhow::anyhow!("iroh blobs temp mkdir: {e}"))?;
+                let temp_dir = std::env::temp_dir()
+                    .join(format!("openamity_test_blobs_{}", std::process::id()));
+                std::fs::create_dir_all(&temp_dir)
+                    .map_err(|e| anyhow::anyhow!("iroh blobs temp mkdir: {e}"))?;
                 FsStore::load(&temp_dir).await?
             }
             Some(dir) => {
-                std::fs::create_dir_all(dir).map_err(|e| anyhow::anyhow!("iroh blobs mkdir: {e}"))?;
+                std::fs::create_dir_all(dir)
+                    .map_err(|e| anyhow::anyhow!("iroh blobs mkdir: {e}"))?;
                 FsStore::load(dir).await?
             }
         };
@@ -107,7 +110,8 @@ impl NetworkManager {
         let docs_builder = match &storage_path {
             None => Docs::memory(),
             Some(dir) => {
-                std::fs::create_dir_all(dir).map_err(|e| anyhow::anyhow!("iroh_data mkdir: {e}"))?;
+                std::fs::create_dir_all(dir)
+                    .map_err(|e| anyhow::anyhow!("iroh_data mkdir: {e}"))?;
                 Docs::persistent(dir.clone())
             }
         };
@@ -153,9 +157,10 @@ impl NetworkManager {
         match msg {
             NetworkMessage::CreateServer { name } => {
                 let doc = self.docs.create().await?;
-                
+
                 // Save the server name in the doc
-                doc.set_bytes(self.author, "meta:name", name.clone().into_bytes()).await?;
+                doc.set_bytes(self.author, "meta:name", name.clone().into_bytes())
+                    .await?;
 
                 let server_id = doc.id().to_string();
                 let ticket = doc.share(ShareMode::Write, Default::default()).await?;
@@ -202,11 +207,12 @@ impl NetworkManager {
                             .map_err(|_| anyhow::anyhow!("channels lock poisoned"))?
                             .insert(server_id.clone(), doc.clone());
                         let events = doc.subscribe().await?;
-                        
+
                         let ui_tx = self.ui_tx.clone();
                         let blobs = self.blobs.clone();
                         let s_id = server_id.clone();
-                        let mut query = Box::pin(doc.get_many(iroh_docs::store::Query::all()).await?);
+                        let mut query =
+                            Box::pin(doc.get_many(iroh_docs::store::Query::all()).await?);
                         tokio::spawn(async move {
                             while let Some(Ok(entry)) = query.next().await {
                                 if let Some(msg) = decode_entry(&blobs, &entry, &s_id).await {
@@ -256,11 +262,7 @@ impl NetworkManager {
                     .cloned()
                     .ok_or_else(|| anyhow::anyhow!("server not found: {}", server_id))?;
                 let tag = self.blobs.add_bytes(file_bytes).await?;
-                let ticket = BlobTicket::new(
-                    self.endpoint.id().into(),
-                    tag.hash,
-                    tag.format,
-                );
+                let ticket = BlobTicket::new(self.endpoint.id().into(), tag.hash, tag.format);
                 let key = format!(
                     "blob:{}:{:020}:{}",
                     channel_name,
@@ -273,8 +275,13 @@ impl NetworkManager {
                 doc.set_bytes(self.author, key, ticket.to_string().into_bytes())
                     .await?;
             }
-            NetworkMessage::ExportBlob { blob_hash, destination_path } => {
-                let hash: iroh_blobs::Hash = blob_hash.parse().map_err(|e| anyhow::anyhow!("invalid hash: {}", e))?;
+            NetworkMessage::ExportBlob {
+                blob_hash,
+                destination_path,
+            } => {
+                let hash: iroh_blobs::Hash = blob_hash
+                    .parse()
+                    .map_err(|e| anyhow::anyhow!("invalid hash: {}", e))?;
                 let bytes = self.blobs.blobs().get_bytes(hash).await?;
                 std::fs::write(&destination_path, bytes.to_vec())?;
             }
@@ -382,9 +389,11 @@ mod tests {
         let mut nm = NetworkManager::new(ui_tx, network_rx, None)
             .await
             .expect("nm init");
-        nm.handle_ui_message(NetworkMessage::CreateServer { name: "test".to_string() })
-            .await
-            .expect("create");
+        nm.handle_ui_message(NetworkMessage::CreateServer {
+            name: "test".to_string(),
+        })
+        .await
+        .expect("create");
         let msg = timeout(Duration::from_secs(2), ui_rx.recv())
             .await
             .expect("timed out waiting for ServerCreated")
@@ -395,10 +404,7 @@ mod tests {
                 name: _,
                 ticket_str,
             } => {
-                assert!(
-                    !server_id.is_empty(),
-                    "server_id should be NamespaceId hex"
-                );
+                assert!(!server_id.is_empty(), "server_id should be NamespaceId hex");
                 let _ticket: DocTicket = ticket_str.parse().expect("parseable DocTicket");
             }
             other => panic!("expected ServerCreated, got {other:?}"),
@@ -415,9 +421,11 @@ mod tests {
         let mut nm = NetworkManager::new(ui_tx, network_rx, None)
             .await
             .expect("nm init");
-        nm.handle_ui_message(NetworkMessage::CreateServer { name: "test".to_string() })
-            .await
-            .expect("create");
+        nm.handle_ui_message(NetworkMessage::CreateServer {
+            name: "test".to_string(),
+        })
+        .await
+        .expect("create");
         let server_id = match timeout(Duration::from_secs(2), ui_rx.recv())
             .await
             .expect("timed out waiting for ServerCreated")

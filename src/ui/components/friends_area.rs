@@ -135,7 +135,7 @@ pub fn FriendsArea() -> Element {
                                         }
                                     }
                                 }
-                                
+
                                 if friends.read().is_empty() {
                                     div { class: "flex flex-col items-center justify-center h-full text-[#949BA4]",
                                         svg { class: "w-16 h-16 mb-4 text-[#3F4147]", fill: "none", stroke: "currentColor", view_box: "0 0 24 24",

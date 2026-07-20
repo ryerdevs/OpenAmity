@@ -548,7 +548,7 @@ pub fn InviteModal(server_id: String, on_close: EventHandler<()>) -> Element {
                                         }
                                         copied.set(true);
                                         tracing::info!("InviteModal: Copy invite code - {}", code);
-                                        
+
                                         // Reset "Copiado" state after 2 seconds
                                         let mut copied_sig = copied;
                                         spawn(async move {
@@ -580,7 +580,7 @@ pub fn CreateChannelModal(server_id: String, on_close: EventHandler<()>) -> Elem
             div { class: "relative bg-[#313338] rounded-xl w-[440px] shadow-2xl overflow-hidden flex flex-col transform transition-transform animate-scale-up",
                 div { class: "p-6",
                     h2 { class: "text-xl font-bold text-[#F2F3F5] mb-4", "Crear canal" }
-                    
+
                     div { class: "mb-6",
                         label { class: "block text-xs font-bold text-[#B5BAC1] uppercase tracking-wide mb-2", "Tipo de canal" }
                         div { class: format!("bg-[#2B2D31] rounded-lg p-2 mb-2 cursor-pointer flex items-center gap-3 transition-colors hover:bg-[#35373C] {}", if !is_voice() { "bg-[#4E5058]" } else { "" }),
@@ -598,7 +598,7 @@ pub fn CreateChannelModal(server_id: String, on_close: EventHandler<()>) -> Elem
                                 }
                             }
                         }
-                        
+
                         div { class: format!("bg-[#2B2D31] rounded-lg p-2 cursor-pointer flex items-center gap-3 transition-colors hover:bg-[#35373C] {}", if is_voice() { "bg-[#4E5058]" } else { "" }),
                             onclick: move |_| is_voice.set(true),
                             div { class: "w-10 h-10 rounded-full bg-[#1E1F22] flex items-center justify-center flex-shrink-0 text-[#B5BAC1]",
@@ -654,13 +654,13 @@ pub fn CreateChannelModal(server_id: String, on_close: EventHandler<()>) -> Elem
                                         server.channels.push(new_channel);
                                     }
                                 }
-                                
+
                                 if let Some(storage) = crate::app::STORAGE.get() {
                                     if let Ok(json) = serde_json::to_vec(&*servers) {
                                         let _ = storage.save_servers_json(&json);
                                     }
                                 }
-                                
+
                                 on_close.call(());
                             }
                         },
