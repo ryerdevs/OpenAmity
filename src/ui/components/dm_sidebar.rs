@@ -149,6 +149,8 @@ pub fn DmSidebar(on_open_settings: EventHandler<()>) -> Element {
                 }
                 div { class: "flex items-center gap-1",
                     button { class: "btn btn-ghost btn-sm btn-square min-h-0 h-8 w-8 text-[#B5BAC1] hover:text-[#DBDEE1] hover:bg-[#35373C]",
+                        aria_label: "Activar o desactivar micrófono",
+                        title: "Activar o desactivar micrófono",
                         svg { class: "w-5 h-5", fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
                             path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" }
                         }
@@ -156,6 +158,8 @@ pub fn DmSidebar(on_open_settings: EventHandler<()>) -> Element {
                     button {
                         class: "btn btn-ghost btn-sm btn-square min-h-0 h-8 w-8 text-[#B5BAC1] hover:text-[#DBDEE1] hover:bg-[#35373C]",
                         onclick: move |_| on_open_settings.call(()),
+                        aria_label: "Ajustes de usuario",
+                        title: "Ajustes de usuario",
                         svg { class: "w-5 h-5", fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
                             path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" }
                         }
