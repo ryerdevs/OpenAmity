@@ -62,17 +62,22 @@ pub fn ChatArea(active_server: String) -> Element {
 
                 div { class: "ml-auto flex items-center gap-4 text-[#B5BAC1]",
                     // Members Toggle Button
-                    svg {
-                        class: format!("w-6 h-6 cursor-pointer transition-colors {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
-                        fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                    button {
+                        class: format!("w-6 h-6 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[#5865F2] outline-none rounded {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
                         onclick: move |_| show_members.set(!show_members()),
-                        path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        aria_label: "Alternar miembros",
+                        aria_expanded: "{show_members()}",
+                        svg {
+                            fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                            path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        }
                     }
                     div { class: "relative",
                         input {
                             type: "text",
                             class: "input input-sm border-none bg-[#1E1F22] text-[#F2F3F5] placeholder-[#949BA4] focus:ring-1 focus:ring-[#5865F2] w-36 focus:w-60 transition-all rounded",
                             placeholder: "Buscar",
+                            aria_label: "Buscar en el canal",
                             oninput: move |evt| {
                                 tracing::info!("ChatArea: Search query - {}", evt.value());
                             }
@@ -227,9 +232,10 @@ pub fn ChatArea(active_server: String) -> Element {
                                 }
                             }
                             div { class: "flex items-center gap-3 ml-2 text-[#B5BAC1]",
-                                span {
-                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110",
+                                button {
+                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-[#5865F2] outline-none rounded",
                                     title: "Adjuntar archivo",
+                                    aria_label: "Adjuntar archivo",
                                     onclick: move |_| {
                                         if let Some(path) = rfd::FileDialog::new().pick_file() {
                                             let file_name = path
@@ -266,15 +272,18 @@ pub fn ChatArea(active_server: String) -> Element {
                                         }
                                     }
                                 }
-                                span {
-                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg",
+                                button {
+                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg focus-visible:ring-2 focus-visible:ring-[#5865F2] outline-none rounded",
                                     onclick: move |_| { tracing::info!("ChatArea: Gift clicked"); },
+                                    aria_label: "Enviar regalo",
                                     "🎁"
                                 }
                                 div { class: "relative",
-                                    span {
-                                        class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg",
+                                    button {
+                                        class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg focus-visible:ring-2 focus-visible:ring-[#5865F2] outline-none rounded",
                                         onclick: move |_| { show_emojis.set(!show_emojis()); },
+                                        aria_label: "Selector de emojis",
+                                        aria_expanded: "{show_emojis()}",
                                         "😊"
                                     }
                                     if show_emojis() {
@@ -282,8 +291,9 @@ pub fn ChatArea(active_server: String) -> Element {
                                             class: "absolute bottom-full right-0 mb-4 bg-[#2B2D31] border border-[#1E1F22] rounded-lg shadow-xl p-3 w-64 z-50 animate-scale-up",
                                             div { class: "grid grid-cols-6 gap-2 text-xl",
                                                 for emoji in ["😀","😂","😅","😍","🥰","😎","🤔","🙄","😴","😷","🤯","🥳","❤️","🔥","👍","👏","🙌","✨"].iter() {
-                                                    span {
-                                                        class: "cursor-pointer hover:bg-[#35373C] hover:scale-125 transition-transform rounded flex items-center justify-center p-1",
+                                                    button {
+                                                        class: "cursor-pointer hover:bg-[#35373C] hover:scale-125 transition-transform rounded flex items-center justify-center p-1 focus-visible:ring-2 focus-visible:ring-[#5865F2] outline-none",
+                                                        aria_label: "Emoji {emoji}",
                                                         onclick: {
                                                             let e = emoji.to_string();
                                                             move |_| {

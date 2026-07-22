@@ -1,0 +1,3 @@
+## 2025-01-20 - ARIA Labels and Button Semantics in Dioxus
+**Learning:** Found that icon-only interactive elements in `chat_area.rs` were implemented as `svg` or `span` without proper ARIA attributes, making them inaccessible to screen readers. In Dioxus, `aria_label` and `aria_expanded` must be used with semantic HTML `<button>` tags (with proper `focus-visible` styles) to ensure keyboard accessibility and proper screen reader interaction in Spanish context.
+**Action:** Always prefer native `<button>` wrappers with `aria_label`, `aria_expanded`, and `focus-visible` ring styling over arbitrary `span`/`svg` with `onclick` handlers for interactions.
