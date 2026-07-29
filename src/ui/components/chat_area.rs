@@ -62,11 +62,16 @@ pub fn ChatArea(active_server: String) -> Element {
 
                 div { class: "ml-auto flex items-center gap-4 text-[#B5BAC1]",
                     // Members Toggle Button
-                    svg {
+                    button {
                         class: format!("w-6 h-6 cursor-pointer transition-colors {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
-                        fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                        aria_label: "Alternar lista de miembros",
+                        aria_expanded: if show_members() { "true" } else { "false" },
                         onclick: move |_| show_members.set(!show_members()),
-                        path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        svg {
+                            class: "w-full h-full",
+                            fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                            path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        }
                     }
                     div { class: "relative",
                         input {
