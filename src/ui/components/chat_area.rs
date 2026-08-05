@@ -62,17 +62,23 @@ pub fn ChatArea(active_server: String) -> Element {
 
                 div { class: "ml-auto flex items-center gap-4 text-[#B5BAC1]",
                     // Members Toggle Button
-                    svg {
-                        class: format!("w-6 h-6 cursor-pointer transition-colors {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
-                        fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                    button {
+                        class: format!("border-none bg-transparent p-0 flex items-center justify-center cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[#5865F2] rounded outline-none {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
+                        aria_label: if show_members() { "Ocultar lista de miembros" } else { "Mostrar lista de miembros" },
+                        aria_expanded: if show_members() { "true" } else { "false" },
                         onclick: move |_| show_members.set(!show_members()),
-                        path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        svg {
+                            class: "w-6 h-6",
+                            fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                            path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        }
                     }
                     div { class: "relative",
                         input {
                             type: "text",
                             class: "input input-sm border-none bg-[#1E1F22] text-[#F2F3F5] placeholder-[#949BA4] focus:ring-1 focus:ring-[#5865F2] w-36 focus:w-60 transition-all rounded",
                             placeholder: "Buscar",
+                            aria_label: "Buscar en el canal",
                             oninput: move |evt| {
                                 tracing::info!("ChatArea: Search query - {}", evt.value());
                             }
