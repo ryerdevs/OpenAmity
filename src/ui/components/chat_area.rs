@@ -62,11 +62,15 @@ pub fn ChatArea(active_server: String) -> Element {
 
                 div { class: "ml-auto flex items-center gap-4 text-[#B5BAC1]",
                     // Members Toggle Button
-                    svg {
-                        class: format!("w-6 h-6 cursor-pointer transition-colors {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
-                        fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                    button {
+                        class: "border-none bg-transparent p-0 focus-visible:ring-2 outline-none",
+                        aria_label: "Alternar lista de miembros",
                         onclick: move |_| show_members.set(!show_members()),
-                        path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        svg {
+                            class: format!("w-6 h-6 cursor-pointer transition-colors {}", if show_members() { "text-[#F2F3F5]" } else { "hover:text-[#DBDEE1]" }),
+                            fill: "none", stroke: "currentColor", view_box: "0 0 24 24",
+                            path { stroke_linecap: "round", stroke_linejoin: "round", stroke_width: "2", d: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" }
+                        }
                     }
                     div { class: "relative",
                         input {
@@ -230,7 +234,7 @@ pub fn ChatArea(active_server: String) -> Element {
                             }
                             div { class: "flex items-center gap-3 ml-2 text-[#B5BAC1]",
                                 button {
-                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110",
+                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 focus-visible:ring-2 outline-none",
                                     title: "Adjuntar archivo",
                                     aria_label: "Adjuntar archivo",
                                     onclick: move |_| {
@@ -270,14 +274,14 @@ pub fn ChatArea(active_server: String) -> Element {
                                     }
                                 }
                                 button {
-                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg",
+                                    class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg focus-visible:ring-2 outline-none",
                                     aria_label: "Enviar regalo",
                                     onclick: move |_| { tracing::info!("ChatArea: Gift clicked"); },
                                     "🎁"
                                 }
                                 div { class: "relative",
                                     button {
-                                        class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg",
+                                        class: "cursor-pointer hover:text-[#F2F3F5] transition-transform hover:scale-110 text-lg focus-visible:ring-2 outline-none",
                                         aria_label: "Seleccionar emoji",
                                         aria_expanded: if show_emojis() { "true" } else { "false" },
                                         onclick: move |_| { show_emojis.set(!show_emojis()); },
@@ -289,7 +293,7 @@ pub fn ChatArea(active_server: String) -> Element {
                                             div { class: "grid grid-cols-6 gap-2 text-xl",
                                                 for emoji in ["😀","😂","😅","😍","🥰","😎","🤔","🙄","😴","😷","🤯","🥳","❤️","🔥","👍","👏","🙌","✨"].iter() {
                                                     button {
-                                                        class: "cursor-pointer hover:bg-[#35373C] hover:scale-125 transition-transform rounded flex items-center justify-center p-1",
+                                                        class: "cursor-pointer hover:bg-[#35373C] hover:scale-125 transition-transform rounded flex items-center justify-center p-1 focus-visible:ring-2 outline-none",
                                                         aria_label: "Emoji {emoji}",
                                                         onclick: {
                                                             let e = emoji.to_string();
