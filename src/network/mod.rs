@@ -276,7 +276,7 @@ impl NetworkManager {
             NetworkMessage::ExportBlob { blob_hash, destination_path } => {
                 let hash: iroh_blobs::Hash = blob_hash.parse().map_err(|e| anyhow::anyhow!("invalid hash: {}", e))?;
                 let bytes = self.blobs.blobs().get_bytes(hash).await?;
-                std::fs::write(&destination_path, bytes.to_vec())?;
+                std::fs::write(&destination_path, &bytes)?;
             }
             _ => {}
         }

@@ -19,6 +19,12 @@ pub struct ContextMenuState {
     pub y: Signal<f64>,
 }
 
+impl Default for ContextMenuState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ContextMenuState {
     pub fn new() -> Self {
         Self {
